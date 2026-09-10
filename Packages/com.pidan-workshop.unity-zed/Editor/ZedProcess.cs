@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -11,16 +9,6 @@ namespace Unity.Zed.Editor
 {
     internal static class ZedProcess
     {
-        private static readonly StringComparer ProjectPathComparer =
-#if UNITY_EDITOR_WIN || UNITY_EDITOR_OSX
-            StringComparer.OrdinalIgnoreCase;
-#else
-            StringComparer.Ordinal;
-#endif
-
-        private static readonly Dictionary<string, Process> s_SmartWorkspaceWatchers = new Dictionary<string, Process>(ProjectPathComparer);
-        private static readonly object s_SmartWorkspaceLock = new object();
-
         public static bool Launch(string projectDirectory, string filePath, int line, int column)
         {
             var zedPath = ZedDiscovery.FindZed();
@@ -37,15 +25,12 @@ namespace Unity.Zed.Editor
             try
             {
                 var windowBehavior = ZedProjectSettings.instance.WindowBehavior;
-                var normalizedProjectDirectory = NormalizeProjectDirectory(projectDirectory);
-                var smartProjectKnownOpen = IsSmartProjectKnownOpen(normalizedProjectDirectory);
-                var args = BuildArguments(projectDirectory, filePath, line, column, windowBehavior, smartProjectKnownOpen);
+                var args = BuildArguments(projectDirectory, filePath, line, column, windowBehavior);
 
-                var process = StartZed(zedPath, projectDirectory, args);
-                if (windowBehavior == ZedWindowBehavior.Smart && !smartProjectKnownOpen)
-                    TrackSmartWorkspaceWatcher(normalizedProjectDirectory, process);
-                else
-                    process.Dispose();
+                using (var process = StartZed(zedPath, projectDirectory, args))
+                {
+                    // 仅释放进程句柄；窗口生命周期及项目匹配交给 Zed 管理。
+                }
 
                 return true;
             }
@@ -65,28 +50,24 @@ namespace Unity.Zed.Editor
             string filePath,
             int line,
             int column,
-            ZedWindowBehavior windowBehavior,
-            bool smartProjectKnownOpen)
+            ZedWindowBehavior windowBehavior)
         {
             var argsBuilder = new StringBuilder();
 
-            AppendWindowBehaviorArgument(argsBuilder, windowBehavior, smartProjectKnownOpen);
+            AppendWindowBehaviorArgument(argsBuilder, windowBehavior);
             AppendArgument(argsBuilder, projectDirectory);
             AppendArgument(argsBuilder, BuildFileArgument(projectDirectory, filePath, line, column));
 
             return argsBuilder.ToString();
         }
 
-        private static void AppendWindowBehaviorArgument(StringBuilder builder, ZedWindowBehavior windowBehavior, bool smartProjectKnownOpen)
+        private static void AppendWindowBehaviorArgument(StringBuilder builder, ZedWindowBehavior windowBehavior)
         {
             switch (windowBehavior)
             {
                 case ZedWindowBehavior.Smart:
-                    if (!smartProjectKnownOpen)
-                    {
-                        AppendArgument(builder, "--new");
-                        AppendArgument(builder, "--wait");
-                    }
+                    // 始终按路径交给 Zed 匹配项目，兼容手动打开的窗口和 Unity 脚本域重载。
+                    // --new 会强制创建窗口；CLI 的存活状态也不能代表项目是否已打开。
                     break;
 
                 case ZedWindowBehavior.ReuseCurrentWindow:
@@ -167,7 +148,7 @@ namespace Unity.Zed.Editor
 
         private static Process StartZed(string zedPath, string workingDir, string args)
         {
-            Debug.Log($"[ZedEditor] {zedPath} {args}");
+            //Debug.Log($"[ZedEditor] {zedPath} {args}");
             var psi = new ProcessStartInfo
             {
                 FileName = zedPath,
@@ -180,70 +161,6 @@ namespace Unity.Zed.Editor
             var process = new Process { StartInfo = psi };
             process.Start();
             return process;
-        }
-
-        private static string NormalizeProjectDirectory(string projectDirectory)
-        {
-            if (string.IsNullOrEmpty(projectDirectory))
-                return null;
-
-            return Path.GetFullPath(projectDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        }
-
-        private static bool IsSmartProjectKnownOpen(string normalizedProjectDirectory)
-        {
-            if (string.IsNullOrEmpty(normalizedProjectDirectory))
-                return false;
-
-            lock (s_SmartWorkspaceLock)
-            {
-                if (!s_SmartWorkspaceWatchers.TryGetValue(normalizedProjectDirectory, out var watcher))
-                    return false;
-
-                if (!watcher.HasExited)
-                    return true;
-
-                RemoveSmartWorkspaceWatcher(normalizedProjectDirectory, watcher);
-                return false;
-            }
-        }
-
-        private static void TrackSmartWorkspaceWatcher(string normalizedProjectDirectory, Process process)
-        {
-            if (string.IsNullOrEmpty(normalizedProjectDirectory))
-            {
-                process.Dispose();
-                return;
-            }
-
-            lock (s_SmartWorkspaceLock)
-            {
-                if (s_SmartWorkspaceWatchers.TryGetValue(normalizedProjectDirectory, out var existingWatcher))
-                    RemoveSmartWorkspaceWatcher(normalizedProjectDirectory, existingWatcher);
-
-                process.EnableRaisingEvents = true;
-                process.Exited += (_, _) =>
-                {
-                    lock (s_SmartWorkspaceLock)
-                    {
-                        RemoveSmartWorkspaceWatcher(normalizedProjectDirectory, process);
-                    }
-                };
-                s_SmartWorkspaceWatchers[normalizedProjectDirectory] = process;
-                if (process.HasExited)
-                    RemoveSmartWorkspaceWatcher(normalizedProjectDirectory, process);
-            }
-        }
-
-        private static void RemoveSmartWorkspaceWatcher(string normalizedProjectDirectory, Process watcher)
-        {
-            if (s_SmartWorkspaceWatchers.TryGetValue(normalizedProjectDirectory, out var currentWatcher) &&
-                ReferenceEquals(currentWatcher, watcher))
-            {
-                s_SmartWorkspaceWatchers.Remove(normalizedProjectDirectory);
-            }
-
-            watcher.Dispose();
         }
 
         private static string GetRelativePath(string basePath, string fullPath)

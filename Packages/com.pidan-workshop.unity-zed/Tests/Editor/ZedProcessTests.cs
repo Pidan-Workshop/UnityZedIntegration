@@ -9,29 +9,14 @@ namespace Unity.Zed.Editor.Tests
         private static readonly string SourceFile = Path.Combine(ProjectDirectory, "Assets", "Scripts", "Player.cs");
 
         [Test]
-        public void BuildArguments_SmartBeforeProjectKnownOpen_CreatesNewWorkspace()
+        public void BuildArguments_Smart_DelegatesProjectMatchingToZed()
         {
             var args = ZedProcess.BuildArguments(
                 ProjectDirectory,
                 SourceFile,
                 12,
                 4,
-                ZedWindowBehavior.Smart,
-                false);
-
-            Assert.That(args, Is.EqualTo(@"""--new"" ""--wait"" ""C:\Unity Projects\Window Game"" ""Assets/Scripts/Player.cs:12:4"""));
-        }
-
-        [Test]
-        public void BuildArguments_SmartAfterProjectKnownOpen_ReusesProjectWorkspace()
-        {
-            var args = ZedProcess.BuildArguments(
-                ProjectDirectory,
-                SourceFile,
-                12,
-                4,
-                ZedWindowBehavior.Smart,
-                true);
+                ZedWindowBehavior.Smart);
 
             Assert.That(args, Is.EqualTo(@"""C:\Unity Projects\Window Game"" ""Assets/Scripts/Player.cs:12:4"""));
         }
@@ -44,8 +29,7 @@ namespace Unity.Zed.Editor.Tests
                 SourceFile,
                 12,
                 4,
-                ZedWindowBehavior.ReuseCurrentWindow,
-                false);
+                ZedWindowBehavior.ReuseCurrentWindow);
 
             Assert.That(args, Is.EqualTo(@"""--existing"" ""C:\Unity Projects\Window Game"" ""Assets/Scripts/Player.cs:12:4"""));
         }
@@ -58,8 +42,7 @@ namespace Unity.Zed.Editor.Tests
                 SourceFile,
                 12,
                 4,
-                ZedWindowBehavior.AlwaysNewWorkspace,
-                true);
+                ZedWindowBehavior.AlwaysNewWorkspace);
 
             Assert.That(args, Is.EqualTo(@"""--new"" ""C:\Unity Projects\Window Game"" ""Assets/Scripts/Player.cs:12:4"""));
         }
@@ -72,8 +55,7 @@ namespace Unity.Zed.Editor.Tests
                 null,
                 0,
                 0,
-                ZedWindowBehavior.AlwaysNewWorkspace,
-                false);
+                ZedWindowBehavior.AlwaysNewWorkspace);
 
             Assert.That(args, Is.EqualTo(@"""--new"" ""C:\Unity Projects\Window Game"""));
         }
