@@ -63,6 +63,13 @@ namespace Unity.Zed.Editor
 
         public static void SyncIfNeeded(string[] addedFiles, string[] deletedFiles, string[] movedFiles, string[] movedFromFiles, string[] importedFiles)
         {
+            // 单纯修改脚本内容不会改变工程结构，避免每次保存都创建生成器并执行同步准备。
+            // DLL 和 asmdef 重导入仍需交给底层生成器处理，与其重导入判定保持一致。
+            if (addedFiles.Length == 0 && deletedFiles.Length == 0 &&
+                movedFiles.Length == 0 && movedFromFiles.Length == 0 &&
+                !importedFiles.Any(RequiresProjectSyncOnImport))
+                return;
+
             var affected = addedFiles
                 .Union(deletedFiles)
                 .Union(movedFiles)
@@ -70,10 +77,19 @@ namespace Unity.Zed.Editor
             CreateGenerator().SyncIfNeeded(affected, importedFiles);
         }
 
+        private static bool RequiresProjectSyncOnImport(string path)
+        {
+            var extension = Path.GetExtension(path);
+            return string.Equals(extension, ".dll", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(extension, ".asmdef", StringComparison.OrdinalIgnoreCase);
+        }
+
         public static string GetOrGenerateSolutionFile()
         {
             var generator = CreateGenerator();
-            generator.Sync();
+            // 代码跳转只在解决方案缺失时生成；后续结构更新走 SyncIfNeeded 或手动全量同步。
+            if (!generator.HasSolutionBeenGenerated())
+                generator.Sync();
             return generator.SolutionFile();
         }
     }

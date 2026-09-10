@@ -63,6 +63,8 @@ When the app executable is selected, the package resolves it to the CLI executab
 
 ## Usage
 
+工程文件首次缺失时自动生成，之后打开脚本或 Console 堆栈直接复用。普通脚本内容保存不重新生成工程；新增、删除、移动文件及 DLL/asmdef 重导入仍按生成器规则同步。调整工程生成选项后，请在 `Edit > Preferences > External Tools` 点击 **Regenerate project files** 全量更新。
+
 Use Unity normally:
 
 - Double-click a C# or shader source file in the Project window
