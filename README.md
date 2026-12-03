@@ -183,8 +183,8 @@ PATH
 macOS:
 
 ```text
-/Applications/Zed.app/Contents/MacOS/zed
-~/Applications/Zed.app/Contents/MacOS/zed
+/Applications/Zed.app/Contents/MacOS/cli
+~/Applications/Zed.app/Contents/MacOS/cli
 PATH
 ```
 

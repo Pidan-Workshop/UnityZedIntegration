@@ -32,7 +32,7 @@ namespace Unity.Zed.Editor
 
             EditorGUILayout.LabelField("Open In Zed", EditorStyles.boldLabel);
             var windowBehavior = (ZedWindowBehavior)EditorGUILayout.EnumPopup("Window Behavior", settings.WindowBehavior);
-            EditorGUILayout.LabelField("Smart 按项目路径交给 Zed 匹配已有工作区，不强制新建窗口。", EditorStyles.miniLabel);
+            EditorGUILayout.LabelField("Smart 优先打开或复用 Unity 项目工作区，再跳到脚本。", EditorStyles.miniLabel);
             EditorGUILayout.Space();
 
             EditorGUILayout.LabelField("File extensions that Unity should route to Zed.", EditorStyles.miniLabel);

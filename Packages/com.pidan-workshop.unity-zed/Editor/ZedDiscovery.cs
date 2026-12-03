@@ -61,10 +61,10 @@ namespace Unity.Zed.Editor
             yield return @"C:\Program Files\Zed\bin\zed.exe";
             yield return @"C:\Program Files\Zed\zed.exe";
 #elif UNITY_EDITOR_OSX
-            yield return "/Applications/Zed.app/Contents/MacOS/zed";
+            yield return "/Applications/Zed.app/Contents/MacOS/cli";
             var home = System.Environment.GetEnvironmentVariable("HOME");
             if (!string.IsNullOrEmpty(home))
-                yield return Path.Combine(home, "Applications", "Zed.app", "Contents", "MacOS", "zed");
+                yield return Path.Combine(home, "Applications", "Zed.app", "Contents", "MacOS", "cli");
 #elif UNITY_EDITOR_LINUX
             var home = System.Environment.GetEnvironmentVariable("HOME");
             if (!string.IsNullOrEmpty(home))
@@ -111,6 +111,13 @@ namespace Unity.Zed.Editor
             var cliPath = Path.Combine(directory, "bin", "zed.exe");
             if (File.Exists(cliPath))
                 return cliPath;
+#elif UNITY_EDITOR_OSX
+            var directory = Path.GetDirectoryName(path);
+            if (Path.GetFileName(path) == "zed" &&
+                directory.EndsWith(".app/Contents/MacOS", System.StringComparison.Ordinal))
+            {
+                return Path.Combine(directory, "cli");
+            }
 #endif
             return path;
         }

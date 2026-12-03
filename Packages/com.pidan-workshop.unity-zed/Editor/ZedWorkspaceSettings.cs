@@ -38,7 +38,7 @@ namespace Unity.Zed.Editor
             if (!string.IsNullOrEmpty(zedDirectory))
                 Directory.CreateDirectory(zedDirectory);
 
-            File.WriteAllText(ZedSettingsPath, BuildZedSettingsJson(settings), Encoding.UTF8);
+            File.WriteAllText(ZedSettingsPath, BuildZedSettingsJson(settings));
             return true;
         }
 

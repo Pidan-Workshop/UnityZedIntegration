@@ -1,8 +1,8 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
 using UnityEditor;
-using UnityEngine;
 using Debug = UnityEngine.Debug;
 
 namespace Unity.Zed.Editor
@@ -25,16 +25,23 @@ namespace Unity.Zed.Editor
             try
             {
                 var windowBehavior = ZedProjectSettings.instance.WindowBehavior;
-                var args = BuildArguments(projectDirectory, filePath, line, column, windowBehavior);
+                using var projectRequest = StartZed(
+                    zedPath, projectDirectory, BuildProjectArguments(projectDirectory, windowBehavior));
+                if (string.IsNullOrEmpty(filePath))
+                    return true;
 
-                using (var process = StartZed(zedPath, projectDirectory, args))
+                // Wait for Zed to activate the project before opening the file in a separate request.
+                projectRequest.WaitForExit();
+                if (projectRequest.ExitCode != 0)
                 {
-                    // 仅释放进程句柄；窗口生命周期及项目匹配交给 Zed 管理。
+                    Debug.LogError($"Zed failed to open project '{projectDirectory}' (exit code {projectRequest.ExitCode}).");
+                    return false;
                 }
 
+                using var fileRequest = StartZed(zedPath, projectDirectory, BuildFileArguments(filePath, line, column));
                 return true;
             }
-            catch (System.Exception ex)
+            catch (Win32Exception ex)
             {
                 Debug.LogError($"Failed to launch Zed: {ex.Message}");
                 EditorUtility.DisplayDialog(
@@ -45,67 +52,22 @@ namespace Unity.Zed.Editor
             }
         }
 
-        internal static string BuildArguments(
-            string projectDirectory,
-            string filePath,
-            int line,
-            int column,
-            ZedWindowBehavior windowBehavior)
+        internal static string BuildProjectArguments(string projectDirectory, ZedWindowBehavior windowBehavior)
         {
-            var argsBuilder = new StringBuilder();
-
-            AppendWindowBehaviorArgument(argsBuilder, windowBehavior);
-            AppendArgument(argsBuilder, projectDirectory);
-            AppendArgument(argsBuilder, BuildFileArgument(projectDirectory, filePath, line, column));
-
-            return argsBuilder.ToString();
+            var windowArgument = windowBehavior == ZedWindowBehavior.AlwaysNewWorkspace ? "--new" : "--existing";
+            return $"{windowArgument} {QuoteArgument(projectDirectory)}";
         }
 
-        private static void AppendWindowBehaviorArgument(StringBuilder builder, ZedWindowBehavior windowBehavior)
+        internal static string BuildFileArguments(string filePath, int line, int column)
         {
-            switch (windowBehavior)
-            {
-                case ZedWindowBehavior.Smart:
-                    // 始终按路径交给 Zed 匹配项目，兼容手动打开的窗口和 Unity 脚本域重载。
-                    // --new 会强制创建窗口；CLI 的存活状态也不能代表项目是否已打开。
-                    break;
-
-                case ZedWindowBehavior.ReuseCurrentWindow:
-                    AppendArgument(builder, "--existing");
-                    break;
-
-                case ZedWindowBehavior.AlwaysNewWorkspace:
-                    AppendArgument(builder, "--new");
-                    break;
-            }
-        }
-
-        private static string BuildFileArgument(string projectDirectory, string filePath, int line, int column)
-        {
-            if (string.IsNullOrEmpty(filePath))
-                return null;
-
-            var relativePath = GetRelativePath(projectDirectory, filePath);
-            var fileArg = relativePath.Replace('\\', '/');
             if (line > 0)
             {
-                fileArg += $":{line}";
+                filePath += $":{line}";
                 if (column > 0)
-                    fileArg += $":{column}";
+                    filePath += $":{column}";
             }
 
-            return fileArg;
-        }
-
-        private static void AppendArgument(StringBuilder builder, string argument)
-        {
-            if (string.IsNullOrEmpty(argument))
-                return;
-
-            if (builder.Length > 0)
-                builder.Append(' ');
-
-            builder.Append(QuoteArgument(argument));
+            return $"--existing {QuoteArgument(filePath)}";
         }
 
         private static string QuoteArgument(string argument)
@@ -148,7 +110,6 @@ namespace Unity.Zed.Editor
 
         private static Process StartZed(string zedPath, string workingDir, string args)
         {
-            //Debug.Log($"[ZedEditor] {zedPath} {args}");
             var psi = new ProcessStartInfo
             {
                 FileName = zedPath,
@@ -161,23 +122,6 @@ namespace Unity.Zed.Editor
             var process = new Process { StartInfo = psi };
             process.Start();
             return process;
-        }
-
-        private static string GetRelativePath(string basePath, string fullPath)
-        {
-            if (string.IsNullOrEmpty(basePath) || string.IsNullOrEmpty(fullPath))
-                return fullPath;
-
-            basePath = Path.GetFullPath(basePath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            fullPath = Path.GetFullPath(fullPath);
-
-            if (!fullPath.StartsWith(basePath + Path.DirectorySeparatorChar, System.StringComparison.OrdinalIgnoreCase) &&
-                !fullPath.StartsWith(basePath + Path.AltDirectorySeparatorChar, System.StringComparison.OrdinalIgnoreCase))
-            {
-                return fullPath;
-            }
-
-            return fullPath[(basePath.Length + 1)..];
         }
     }
 }

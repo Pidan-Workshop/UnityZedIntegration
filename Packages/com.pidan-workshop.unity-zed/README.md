@@ -71,7 +71,7 @@ Use Unity normally:
 - Click a C# stack trace entry in the Console
 - Use `Assets > Open C# Project`
 
-The package launches Zed with the Unity project folder and the selected source file path. Window behavior is configured in:
+The package opens the Unity project folder in Zed before sending a separate request to jump to the selected source file. Window behavior is configured in:
 
 ```text
 Edit > Project Settings > Zed Editor
@@ -79,11 +79,11 @@ Edit > Project Settings > Zed Editor
 
 Available behaviors:
 
-- **Smart**：传入当前 Unity 项目目录与文件行列位置，由 Zed 自身匹配工作区；不传入强制新窗口参数，也不依赖 Unity 会话中的进程记录，兼容手动打开项目和脚本重编译。
+- **Smart**：优先复用已有的 Unity 项目工作区，或打开项目目录，再跳到脚本的指定行列。
 - **Reuse Current Window**: asks Zed to open Unity requests in an existing Zed window.
 - **Always New Workspace**: asks Zed to create a new workspace for every Unity open request.
 
-Console 跳转需要复用项目时，请选择 **Smart**。此模式使用 Zed 默认的路径打开行为；如果在 Zed 中配置了 `cli_default_open_behavior: "new_window"`，仍可能新开窗口，需在 Zed 设置中恢复 `existing_window`。参数含义见 [Zed CLI 官方说明](https://zed.dev/docs/reference/cli)。
+Console 跳转需要复用项目时，请选择 **Smart**。此模式显式使用 `--existing` 打开项目，不受 Zed 的 `cli_default_open_behavior` 设置影响。参数含义见 [Zed CLI 官方说明](https://zed.dev/docs/reference/cli)。
 
 Supported source file extensions are configured in:
 
@@ -198,8 +198,8 @@ PATH
 macOS:
 
 ```text
-/Applications/Zed.app/Contents/MacOS/zed
-~/Applications/Zed.app/Contents/MacOS/zed
+/Applications/Zed.app/Contents/MacOS/cli
+~/Applications/Zed.app/Contents/MacOS/cli
 PATH
 ```
 

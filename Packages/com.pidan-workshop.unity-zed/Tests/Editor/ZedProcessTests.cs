@@ -1,4 +1,3 @@
-using System.IO;
 using NUnit.Framework;
 
 namespace Unity.Zed.Editor.Tests
@@ -6,58 +5,40 @@ namespace Unity.Zed.Editor.Tests
     public class ZedProcessTests
     {
         private const string ProjectDirectory = @"C:\Unity Projects\Window Game";
-        private static readonly string SourceFile = Path.Combine(ProjectDirectory, "Assets", "Scripts", "Player.cs");
+        private const string SourceFile = ProjectDirectory + @"\Assets\Scripts\Player Controller.cs";
 
         [Test]
-        public void BuildArguments_Smart_DelegatesProjectMatchingToZed()
+        public void BuildProjectArguments_Smart_MatchesExistingProject()
         {
-            var args = ZedProcess.BuildArguments(
-                ProjectDirectory,
-                SourceFile,
-                12,
-                4,
-                ZedWindowBehavior.Smart);
+            var args = ZedProcess.BuildProjectArguments(ProjectDirectory, ZedWindowBehavior.Smart);
 
-            Assert.That(args, Is.EqualTo(@"""C:\Unity Projects\Window Game"" ""Assets/Scripts/Player.cs:12:4"""));
+            Assert.That(args, Is.EqualTo(@"--existing ""C:\Unity Projects\Window Game"""));
         }
 
         [Test]
-        public void BuildArguments_ReuseCurrentWindow_OpensInExistingWindow()
+        public void BuildProjectArguments_ReuseCurrentWindow_OpensInExistingWindow()
         {
-            var args = ZedProcess.BuildArguments(
-                ProjectDirectory,
-                SourceFile,
-                12,
-                4,
-                ZedWindowBehavior.ReuseCurrentWindow);
+            var args = ZedProcess.BuildProjectArguments(ProjectDirectory, ZedWindowBehavior.ReuseCurrentWindow);
 
-            Assert.That(args, Is.EqualTo(@"""--existing"" ""C:\Unity Projects\Window Game"" ""Assets/Scripts/Player.cs:12:4"""));
+            Assert.That(args, Is.EqualTo(@"--existing ""C:\Unity Projects\Window Game"""));
         }
 
         [Test]
-        public void BuildArguments_AlwaysNewWorkspace_CreatesNewWorkspaceEveryTime()
+        public void BuildProjectArguments_AlwaysNewWorkspace_OpensProjectInNewWorkspace()
         {
-            var args = ZedProcess.BuildArguments(
-                ProjectDirectory,
-                SourceFile,
-                12,
-                4,
-                ZedWindowBehavior.AlwaysNewWorkspace);
+            var args = ZedProcess.BuildProjectArguments(ProjectDirectory, ZedWindowBehavior.AlwaysNewWorkspace);
 
-            Assert.That(args, Is.EqualTo(@"""--new"" ""C:\Unity Projects\Window Game"" ""Assets/Scripts/Player.cs:12:4"""));
+            Assert.That(args, Is.EqualTo(@"--new ""C:\Unity Projects\Window Game"""));
         }
 
-        [Test]
-        public void BuildArguments_ProjectOnlyOpen_IncludesWindowBehaviorAndProjectDirectory()
+        [TestCase(12, 4, ":12:4")]
+        [TestCase(12, -1, ":12")]
+        [TestCase(-1, 4, "")]
+        public void BuildFileArguments_OpensAbsolutePathInExistingWorkspace(int line, int column, string position)
         {
-            var args = ZedProcess.BuildArguments(
-                ProjectDirectory,
-                null,
-                0,
-                0,
-                ZedWindowBehavior.AlwaysNewWorkspace);
+            var args = ZedProcess.BuildFileArguments(SourceFile, line, column);
 
-            Assert.That(args, Is.EqualTo(@"""--new"" ""C:\Unity Projects\Window Game"""));
+            Assert.That(args, Is.EqualTo($"--existing \"{SourceFile}{position}\""));
         }
     }
 }
